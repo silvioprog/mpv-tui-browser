@@ -62,7 +62,7 @@ mkdir -p ~/.local/share/mpv-tui-browser && curl -fsSL -o ~/.local/share/mpv-tui-
 Add the `mpvb` alias (use `~/.bashrc` instead of `~/.zshrc` for bash):
 
 ```sh
-echo "alias mpvb='mpv --script=$HOME/.local/share/mpv-tui-browser/mpv-tui-browser.lua'" >> ~/.zshrc && source ~/.zshrc
+grep -qs "^alias mpvb=" ~/.zshrc || echo "alias mpvb='mpv --script=$HOME/.local/share/mpv-tui-browser/mpv-tui-browser.lua'" >> ~/.zshrc; source ~/.zshrc
 ```
 
 ## Usage
