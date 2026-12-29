@@ -35,7 +35,8 @@ local selecting = false
 local first = 1
 local walked = nil
 local path_seen = false
-local art_supported = os.getenv("TERM_PROGRAM") == "ghostty" or os.getenv("KITTY_WINDOW_ID") ~= nil
+local term_program = os.getenv("TERM_PROGRAM")
+local art_supported = term_program == "ghostty" or term_program == "iTerm.app" or os.getenv("KITTY_WINDOW_ID") ~= nil
 local art_ready_path = nil
 local drawn_art_key = nil
 local art_file = nil
