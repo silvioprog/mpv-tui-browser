@@ -41,6 +41,7 @@ local art_ready_path = nil
 local drawn_art_key = nil
 local art_file = nil
 local art_counter = 0
+local art_retry = nil
 local art_chunk_size = 4096
 local base64_alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local delete_art = "\027_Ga=d,d=I,i=1,q=2\027\\"
@@ -291,26 +292,31 @@ local function image_command(file, art_rows)
     return string.format("\027_Ga=T,t=t,f=100,i=1,r=%d,C=1,q=2;%s\027\\", art_rows, base64(file))
 end
 
-local function art_commands(key, top, left, art_rows)
-    local commands = {}
-    if drawn_art_key then
-        commands[#commands + 1] = delete_art
-    end
-    drawn_art_key = key
-    if not key then
-        remove_art_file()
-        return commands
-    end
+local function screenshot_file()
     art_counter = art_counter + 1
     local file = utils.join_path(
         os.getenv("TMPDIR") or "/tmp",
         string.format("mpv-tui-browser-tty-graphics-protocol-%d-%d.png", utils.getpid(), art_counter))
     mp.commandv("screenshot-to-file", file, "video")
-    if utils.file_info(file) then
-        commands[#commands + 1] = string.format("\027[%d;%dH", top, left) .. image_command(file, art_rows)
+    return utils.file_info(file) and file or nil
+end
+
+local function art_commands(key, top, left, art_rows)
+    local file = key and screenshot_file()
+    if key and not file then
+        art_retry:resume()
+        return {}
     end
+    local commands = {}
+    if drawn_art_key then
+        commands[#commands + 1] = delete_art
+    end
+    drawn_art_key = key
     remove_art_file()
-    art_file = file
+    if file then
+        commands[#commands + 1] = string.format("\027[%d;%dH", top, left) .. image_command(file, art_rows)
+        art_file = file
+    end
     return commands
 end
 
@@ -367,6 +373,8 @@ local function render()
     io.write("\027[H", table.concat(lines, "\027[K\r\n"), "\027[K\027[J", art)
     io.flush()
 end
+
+art_retry = mp.add_timeout(0.1, render, true)
 
 local function reload(path)
     shown = query == "" and list_entries(stack[#stack]) or search_entries(stack[#stack])
