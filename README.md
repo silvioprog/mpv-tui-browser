@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/License-MIT-2ea44f?style=flat-square)](./LICENSE)
 
-A lightweight terminal file browser for music played by [`mpv`](https://mpv.io), with cover art in terminals with image support (currently Ghostty and kitty).
+A lightweight terminal file browser for music played by [`mpv`](https://mpv.io), with cover art in terminals with image support (currently Ghostty, iTerm2 3.6.5+ and kitty).
 
 Browsing a music library:
 

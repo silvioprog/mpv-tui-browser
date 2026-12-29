@@ -35,11 +35,13 @@ local selecting = false
 local first = 1
 local walked = nil
 local path_seen = false
-local art_supported = os.getenv("TERM_PROGRAM") == "ghostty" or os.getenv("KITTY_WINDOW_ID") ~= nil
+local term_program = os.getenv("TERM_PROGRAM")
+local art_supported = term_program == "ghostty" or term_program == "iTerm.app" or os.getenv("KITTY_WINDOW_ID") ~= nil
 local art_ready_path = nil
 local drawn_art_key = nil
 local art_file = nil
 local art_counter = 0
+local art_chunk_size = 4096
 local base64_alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local delete_art = "\027_Ga=d,d=I,i=1,q=2\027\\"
 local drawn_second = nil
@@ -265,6 +267,30 @@ local function art_column(width, art_rows)
     return math.max(1, math.floor((width - columns) / 2) + 1)
 end
 
+local function direct_image_command(file, art_rows)
+    local handle = io.open(file, "rb")
+    if not handle then
+        return ""
+    end
+    local data = base64(handle:read("*a"))
+    handle:close()
+    local chunks = {}
+    for start = 1, #data, art_chunk_size do
+        local keys = start == 1 and string.format("a=T,f=100,i=1,r=%d,C=1,q=2,", art_rows) or ""
+        local more = start + art_chunk_size <= #data and 1 or 0
+        chunks[#chunks + 1] = string.format("\027_G%sm=%d;", keys, more)
+            .. data:sub(start, start + art_chunk_size - 1) .. "\027\\"
+    end
+    return table.concat(chunks)
+end
+
+local function image_command(file, art_rows)
+    if term_program == "iTerm.app" then
+        return direct_image_command(file, art_rows)
+    end
+    return string.format("\027_Ga=T,t=t,f=100,i=1,r=%d,C=1,q=2;%s\027\\", art_rows, base64(file))
+end
+
 local function art_commands(key, top, left, art_rows)
     local commands = {}
     if drawn_art_key then
@@ -281,9 +307,7 @@ local function art_commands(key, top, left, art_rows)
         string.format("mpv-tui-browser-tty-graphics-protocol-%d-%d.png", utils.getpid(), art_counter))
     mp.commandv("screenshot-to-file", file, "video")
     if utils.file_info(file) then
-        commands[#commands + 1] = string.format(
-            "\027[%d;%dH\027_Ga=T,t=t,f=100,i=1,r=%d,C=1,q=2;%s\027\\",
-            top, left, art_rows, base64(file))
+        commands[#commands + 1] = string.format("\027[%d;%dH", top, left) .. image_command(file, art_rows)
     end
     remove_art_file()
     art_file = file
